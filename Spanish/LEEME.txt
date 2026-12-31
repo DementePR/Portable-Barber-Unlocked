@@ -1,0 +1,52 @@
+﻿PORTABLE BARBER UNLOCKED v2.0 (beta)
+Menú de peinados para Lucía y Jason - GTA VI
+Autor: DementePR
+
+QUÉ HACE
+- Le pone a tu personaje el peinado de cualquier NPC, buscándolo por nombre. Hay más de 2,000: mujeres para Lucía y hombres para Jason.
+- También trae peinados, colores y barbas de barbería.
+- Vista previa en vivo: al pasar por un nombre ves el peinado puesto.
+- Lo que elijas se guarda y vuelve solo al abrir el juego.
+- Los dos conservan su look: el otro también lleva el suyo cuando va contigo.
+Son peinados que ya están en el juego. No añade cortes nuevos.
+
+QUÉ NECESITAS
+- El juego en su versión 1.0.2.1, en modo historia.
+- VISE (hecho con VISE 1.2.2). VISE no viene en este zip.
+
+INSTALAR
+1. Cierra el juego.
+2. Descomprime el zip.
+3. Copia la carpeta "scripts" dentro de tu carpeta de VISE, donde está el archivo vise.ini.
+   Deben quedar así:
+   [carpeta de VISE]\scripts\demente_peinados.luau
+   [carpeta de VISE]\scripts\lib\demente_npcs.luau
+4. Abre el juego.
+
+CONTROLES
+- Abrir o cerrar: F11, o RB + flecha izquierda (R1 en PlayStation)
+- Moverse: flechas
+- Poner y guardar: Enter o A
+- Girar la cámara: Espacio o X
+- Quitar de la lista para siempre: F o Y
+- Volver: Retroceso o B
+
+IDIOMA
+El menú sale en inglés. Para verlo en español, abre el menú y cambia "Language / Idioma".
+Aquí los nombres del menú salen en español.
+
+BUENO SABERLO
+- La primera vez que pasas por un NPC, el juego tiene que cargarlo. Puede tardar un par de segundos o dar un tirón corto. Si te molesta, apaga "Vista previa en vivo".
+- Los NPC calvos o con gorra se quitan solos de la lista.
+- Si te cortas el pelo en una barbería, el menú te pondrá otra vez el guardado. Para evitarlo, apaga "Mantener mi look siempre".
+- "Restaurar Peinado Original" borra lo guardado de ese personaje.
+- Si a un personaje le faltan las cejas, usa "Arreglar cejas".
+- Otros mods que cambian el pelo, como Modmee, pueden pelearse con este. Usa solo uno.
+
+QUITAR EL MOD
+Borra los dos archivos de arriba y reinicia el juego.
+
+NOTAS
+- Es una beta: avisa con el nombre del NPC si alguno sale mal.
+- Hecho con ayuda de IA. Créditos en CREDITS.txt.
+- No incluye archivos de Rockstar Games. Gratis y solo para un jugador.
