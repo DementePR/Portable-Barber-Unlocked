@@ -1,4 +1,4 @@
-﻿PORTABLE BARBER UNLOCKED v2.0 (beta)
+﻿PORTABLE BARBER UNLOCKED v2.1 (beta)
 Menú de peinados para Lucía y Jason - GTA VI
 Autor: DementePR
 
@@ -10,9 +10,19 @@ QUÉ HACE
 - Los dos conservan su look: el otro también lleva el suyo cuando va contigo.
 Son peinados que ya están en el juego. No añade cortes nuevos.
 
+NUEVO EN LA v2.1
+- Arreglado: con gafas, sombreros, máscaras, bandanas y otros accesorios volvía el pelo original. Ahora tu peinado se queda puesto ("Peinado permanente", encendido de fábrica).
+- Arreglado: al quitar un favorito se borraba ese peinado de las listas y el favorito seguía ahí.
+- Arreglado: los favoritos de algunos NPC se guardaban sin todas las piezas del pelo.
+- Arreglado: las barbas eliminadas volvían al reiniciar.
+- Nuevo: "Devolver los eliminados", por si quitaste un peinado sin querer.
+- Nuevo: la primera vez, el menú sale en español si tu VISE está en español.
+- Revisado con VISE 1.2.6.
+Para actualizar, reemplaza los archivos. Tu look, tus favoritos y tus ajustes se quedan.
+
 QUÉ NECESITAS
 - El juego en su versión 1.0.2.1, en modo historia.
-- VISE (hecho con VISE 1.2.2). VISE no viene en este zip.
+- VISE 1.2.2 o más nuevo. VISE no viene en este zip.
 
 INSTALAR
 1. Cierra el juego.
@@ -28,23 +38,30 @@ CONTROLES
 - Moverse: flechas
 - Poner y guardar: Enter o A
 - Girar la cámara: Espacio o X
-- Quitar de la lista para siempre: F o Y
+- Quitar de la lista, o de Favoritos: F o Y
 - Volver: Retroceso o B
 
 IDIOMA
-El menú sale en inglés. Para verlo en español, abre el menú y cambia "Language / Idioma".
+Inglés o español. Para cambiarlo, abre el menú y usa "Language / Idioma".
 Aquí los nombres del menú salen en español.
+
+PEINADO PERMANENTE Y TU PARTIDA
+- Para que el peinado se quede con cualquier accesorio, el mod cambia el pelo, el color y la barba que el juego guarda de Lucía y Jason. Al guardar, eso queda en tu partida.
+- No cambia nada más, y espera si hay una misión en marcha.
+- Para volver atrás: apaga "Peinado permanente" en el menú. El mod devuelve el pelo original. Después guarda la partida.
 
 BUENO SABERLO
 - La primera vez que pasas por un NPC, el juego tiene que cargarlo. Puede tardar un par de segundos o dar un tirón corto. Si te molesta, apaga "Vista previa en vivo".
 - Los NPC calvos o con gorra se quitan solos de la lista.
 - Si te cortas el pelo en una barbería, el menú te pondrá otra vez el guardado. Para evitarlo, apaga "Mantener mi look siempre".
 - "Restaurar Peinado Original" borra lo guardado de ese personaje.
+- ¿Quitaste un peinado sin querer? Usa "Devolver los eliminados".
 - Si a un personaje le faltan las cejas, usa "Arreglar cejas".
 - Otros mods que cambian el pelo, como Modmee, pueden pelearse con este. Usa solo uno.
 
 QUITAR EL MOD
-Borra los dos archivos de arriba y reinicia el juego.
+1. Apaga "Peinado permanente" en el menú, ciérralo, espera unos segundos y guarda la partida.
+2. Borra los dos archivos de arriba y reinicia el juego.
 
 NOTAS
 - Es una beta: avisa con el nombre del NPC si alguno sale mal.

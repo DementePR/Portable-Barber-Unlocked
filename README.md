@@ -1,6 +1,6 @@
 # Portable Barber Unlocked
 
-**Hairstyle menu for Lucía and Jason in GTA VI (VISE).** By DementePR. Version 2.0 (beta).
+**Hairstyle menu for Lucía and Jason in GTA VI (VISE).** By DementePR. Version 2.1 (beta).
 
 *[Leer en español](#español)*
 
@@ -11,6 +11,18 @@
 In the game, the NPCs wear many hairstyles that you cannot get for your own characters. This mod opens a menu anywhere in the game (**F11**) where you can give Lucía or Jason the hairstyle of any NPC, see it on them, and keep it.
 
 These hairstyles are already in the game. The mod does not add new cuts and does not replace game files.
+
+## New in v2.1
+
+- **Fixed:** glasses, hats, masks, bandanas and other accessories brought the original hair back. Your hairstyle now stays on (**Permanent hair**, on by default)
+- **Fixed:** removing a favourite also removed that hairstyle from the lists, and the favourite stayed
+- **Fixed:** favourites of some NPCs were saved without all the pieces of the hair
+- **Fixed:** removed beards came back after restarting
+- **New:** "Bring back removed hairstyles", if you removed one by mistake
+- **New:** the first time, the menu starts in Spanish if VISE is in Spanish
+- Checked with VISE 1.2.6
+
+To update, replace the files. Your saved look, favourites and settings stay.
 
 ## Features
 
@@ -32,7 +44,7 @@ These hairstyles are already in the game. The mod does not add new cuts and does
 ## Requirements
 
 - Game version 1.0.2.1, story mode
-- [VISE](https://github.com/letilav0/VISE) (made with 1.2.2). It is not included.
+- [VISE](https://github.com/letilav0/VISE) 1.2.2 or newer. It is not included.
 
 ## Install
 
@@ -43,7 +55,7 @@ These hairstyles are already in the game. The mod does not add new cuts and does
    - `scripts/lib/demente_npcs.luau`
 4. Start the game and press **F11**.
 
-To remove it, delete those two files and restart the game.
+To remove it, turn off **Permanent hair** in the menu, close the menu, wait a few seconds and save your game. Then delete those two files and restart the game.
 
 ## Controls
 
@@ -53,14 +65,21 @@ To remove it, delete those two files and restart the game.
 | Move | Arrows | D-pad |
 | Wear and save | Enter | A |
 | Turn the camera | Space | X |
-| Remove from the list for good | F | Y |
+| Remove from the list, or from Favourites | F | Y |
 | Back | Backspace | B |
+
+## Permanent hair and your save
+
+To keep your hair with any accessory, the mod changes the hair, hair colour and beard that the game stores for Lucía and Jason. When you save, that goes into your save file. Nothing else is changed, and it waits while a mission is running.
+
+To go back, turn off **Permanent hair** in the menu. The original hair is put back. Then save your game.
 
 ## Good to know
 
 - **Short hitch or wait:** the game has to load an NPC the first time you move to it. If it bothers you, turn off **Live preview**.
 - **After a real barber:** the menu puts your saved hair back. To stop that, turn off **Always keep my look**.
 - **Go back to normal:** use **Restore original hair**.
+- **Removed one by mistake:** use **Bring back removed hairstyles**.
 - **Missing eyebrows:** use **Fix eyebrows**.
 - **Other hair mods,** such as Modmee, can conflict with this one. Use only one.
 - **Beta:** if an NPC looks wrong, open an issue with its name.
@@ -81,6 +100,18 @@ En el juego, los NPC llevan muchos peinados que no puedes ponerles a tus persona
 
 Son peinados que ya están en el juego. No añade cortes nuevos ni reemplaza archivos del juego.
 
+### Nuevo en la v2.1
+
+- Arreglado: con gafas, sombreros, máscaras, bandanas y otros accesorios volvía el pelo original. Ahora tu peinado se queda puesto (**Peinado permanente**, encendido de fábrica). Cambia el pelo que el juego guarda en tu partida; al apagarlo vuelve el original
+- Arreglado: al quitar un favorito se borraba ese peinado de las listas y el favorito seguía ahí
+- Arreglado: los favoritos de algunos NPC se guardaban sin todas las piezas del pelo
+- Arreglado: las barbas eliminadas volvían al reiniciar
+- Nuevo: "Devolver los eliminados", por si quitaste un peinado sin querer
+- Nuevo: la primera vez, el menú sale en español si tu VISE está en español
+- Revisado con VISE 1.2.6
+
+Para actualizar, reemplaza los archivos. Tu look, tus favoritos y tus ajustes se quedan.
+
 ### Qué incluye
 
 - Peinados de más de 2,000 NPC, por nombre: mujeres para Lucía y hombres para Jason
@@ -93,13 +124,13 @@ Son peinados que ya están en el juego. No añade cortes nuevos ni reemplaza arc
 
 ### Instalar
 
-Necesitas el juego 1.0.2.1 y [VISE](https://github.com/letilav0/VISE) (hecho con la 1.2.2). VISE no viene incluido.
+Necesitas el juego 1.0.2.1 y [VISE](https://github.com/letilav0/VISE) 1.2.2 o más nuevo. VISE no viene incluido.
 
 1. Cierra el juego.
 2. Descarga este repositorio (**Code > Download ZIP**) y descomprímelo.
 3. Copia la carpeta `scripts` dentro de tu carpeta de VISE, donde está `vise.ini`.
 4. Abre el juego y presiona **F11** (o RB + flecha izquierda). Para ver el menú en español, cambia **Language / Idioma**.
 
-Para quitarlo, borra `scripts/demente_peinados.luau` y `scripts/lib/demente_npcs.luau`.
+Para quitarlo, apaga **Peinado permanente** en el menú, ciérralo, espera unos segundos y guarda la partida. Después borra `scripts/demente_peinados.luau` y `scripts/lib/demente_npcs.luau`.
 
 Controles y notas: [LEEME](Spanish/LEEME.txt).

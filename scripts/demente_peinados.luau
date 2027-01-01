@@ -1,6 +1,6 @@
 --!strict
 -- demente_peinados.luau
--- Portable Barber Unlocked v2.0 for GTA VI 1.0.2.1 + VISE 1.2.2
+-- Portable Barber Unlocked v2.1 for GTA VI 1.0.2.1 + VISE 1.2.2 or newer
 -- By DementePR. Made with AI assistance. Free, single-player only.
 --
 -- Hairstyle and NPC names and codes: VISE and Kerosene catalogues (MIT License,
@@ -70,6 +70,9 @@ local EN: { [string]: string } = {
     ["Ya está en Favoritos"] = "Already in Favourites",
     ["Guardado en Favoritos"] = "Saved to Favourites",
     ["Todavía no hay favoritos"] = "No favourites yet",
+    ["Quitado de Favoritos"] = "Removed from Favourites",
+    ["Devolver los eliminados"] = "Bring back removed hairstyles",
+    ["Peinados devueltos a las listas"] = "Hairstyles back in the lists",
     ["Peinados de Lucia"] = "Lucia's hairstyles",
     ["Peinados de Jason"] = "Jason's hairstyles",
     ["Copiar peinado del NPC cercano"] = "Copy the nearest NPC's hair",
@@ -94,6 +97,9 @@ local EN: { [string]: string } = {
     ["Largos"] = "Long hair",
     ["Mantener mi look siempre"] = "Always keep my look",
     ["Vista previa en vivo"] = "Live preview",
+    ["Peinado permanente"] = "Permanent hair",
+    ["El peinado se queda con cualquier accesorio y se guarda en tu partida."] = "Your hair stays with any accessory and is stored in your save.",
+    ["Vuelve el pelo original a tu partida. Guarda la partida antes de quitar el mod."] = "Your save gets the original hair back. Save your game before removing the mod.",
     ["Camara"] = "Camera",
     ["Probar todos los peinados (Auto-test)"] = "Try every hairstyle (auto-test)",
     ["Auto-test cancelado."] = "Auto-test cancelled.",
@@ -114,7 +120,15 @@ local EN: { [string]: string } = {
 local lang: string = vise.storage.get("lang")
 if lang ~= "en" and lang ~= "es" then
     -- a look saved before the menu had languages: it was in Spanish
-    lang = if vise.storage.get("looks") ~= nil then "es" else "en"
+    if vise.storage.get("looks") ~= nil then
+        lang = "es"
+    else
+        -- first start: the language of VISE (1.2.5 or newer), otherwise English
+        local okl, code = pcall(function(): any
+            return (vise :: any).language()
+        end)
+        lang = if okl and type(code) == "string" and string.sub(string.lower(code), 1, 2) == "es" then "es" else "en"
+    end
 end
 
 local function T(text: string): string
@@ -194,6 +208,8 @@ type SavedFav = {
     variant: string,
     model: string?,
     kit: number?,
+    also: { string }?,
+    real: { string }?,
 }
 
 type Job = {
@@ -214,6 +230,7 @@ type Job = {
     full: { string }?, -- todas las piezas, tal cual
     given: { [string]: boolean }?, -- lo que se le dio al juego
     taken: { [string]: boolean }?, -- lo que se le quito
+    shave: boolean?, -- va afeitado: la barba de fabrica tampoco entra
     on_done: ((status: string, detail: string?) -> ())?,
 }
 
@@ -676,9 +693,16 @@ do
                     variant = string.upper(v.variant),
                     model = if type(v.model) == "string" then v.model else nil,
                     kit = if type(v.kit) == "number" then v.kit else nil,
+                    also = if type(v.also) == "table" then v.also else nil,
+                    real = if type(v.real) == "table" then v.real else nil,
                 })
                 if (v.slot == nil or v.slot == "hair") then
                     HAIR_SET[string.upper(v.item)] = true
+                    if type(v.real) == "table" then
+                        for _, id in v.real do
+                            HAIR_SET[id] = true
+                        end
+                    end
                 end
             end
         end
@@ -784,7 +808,7 @@ local function build_look(j: Job, ped: string): boolean
     j.given, j.taken = given, taken
 
     for _, p in pieces do
-        local strip = j.full == nil and should_strip(j.slot, p)
+        local strip = j.full == nil and (should_strip(j.slot, p) or (j.shave == true and should_strip("beard", p)))
         if not strip and j.extras ~= nil then
             for _, x in j.extras do
                 if should_strip(x.slot, p) then
@@ -1490,6 +1514,20 @@ for k, v in npc_cache do
     kept_npcs[k] = v
 end
 
+-- Los favoritos de la v2.0 se guardaban sin las piezas extra del peinado: si aun
+-- se recuerda a ese NPC, se completan.
+for _, f in favorites do
+    if f.also == nil and f.model ~= nil then
+        for name, d in kept_npcs do
+            if d.also ~= nil and d.item == f.item and d.variant == f.variant
+                and string.upper(vise.mm3_64(name)) == string.upper(f.model) then
+                f.also = d.also
+                break
+            end
+        end
+    end
+end
+
 -- Hombre o mujer segun el juego. nil cuando no se puede saber (la respuesta para
 -- el propio personaje tiene que ser la correcta para fiarse de ella).
 local function is_male(h: string): boolean?
@@ -1628,16 +1666,62 @@ do
     end
 end
 
+-- Los que quito el jugador a mano: son los unicos que se pueden devolver.
+local by_hand: { [string]: boolean } = {}
+do
+    local v = vise.storage.get("hidden_by_hand")
+    if type(v) == "string" then
+        for k in string.gmatch(v, "%S+") do
+            by_hand[k] = hidden[k]
+        end
+    end
+end
+local first_by_hand = vise.storage.get("hidden_by_hand") == nil
+
 local drop_row: ((key: string) -> ())? = nil
 
-local function hide(key: string)
-    hidden[key] = true
+local function save_keys(where: string, set: { [string]: boolean })
     local keys: { string } = {}
-    for k in hidden do
+    for k in set do
         table.insert(keys, k)
     end
     table.sort(keys)
-    pcall(vise.storage.set, "hidden", table.concat(keys, " "))
+    pcall(vise.storage.set, where, table.concat(keys, " "))
+end
+
+-- La v2.0 no apuntaba quien quito cada uno: se pueden devolver todos (los calvos
+-- se vuelven a quitar solos al pasar por ellos).
+if first_by_hand then
+    for k in hidden do
+        by_hand[k] = true
+    end
+    save_keys("hidden_by_hand", by_hand)
+end
+
+local function count_by_hand(): number
+    local n = 0
+    for _ in by_hand do
+        n += 1
+    end
+    return n
+end
+
+local function bring_back()
+    for k in by_hand do
+        hidden[k] = nil
+    end
+    table.clear(by_hand)
+    save_keys("hidden", hidden)
+    save_keys("hidden_by_hand", by_hand)
+end
+
+local function hide(key: string, hand: boolean?)
+    hidden[key] = true
+    save_keys("hidden", hidden)
+    if hand then
+        by_hand[key] = true
+        save_keys("hidden_by_hand", by_hand)
+    end
     if drop_row ~= nil then
         drop_row(key)
     end
@@ -1819,7 +1903,7 @@ end
 -- Vista previa en vivo
 -- ---------------------------------------------------------------------------
 
-type Pick = { kind: string, slot: string?, entry: Entry?, style: Style?, npc: string?, label: string }
+type Pick = { kind: string, slot: string?, entry: Entry?, style: Style?, npc: string?, label: string, fav: SavedFav? }
 
 local PREVIEW_WAIT = 0.35
 local PREVIEW_WAIT_NPC = 0.6
@@ -1967,17 +2051,33 @@ end
 -- lo viste de nuevo. Con un personaje recien aparecido mira 4 veces por segundo
 -- (tambien en escenas), para que no se vea el pelo de fabrica; luego cada 3 s y, si el juego insiste en quitarlo, espera
 -- cada vez mas (hasta 1 minuto) en vez de pelear con el.
+-- Gafas, sombreros y ropa: al ponerlos o quitarlos, el juego viste al personaje
+-- desde su ropa guardada, con el pelo de fabrica. Eso no es una pelea: se nota en
+-- que cambio la ropa. Para que ese pelo no llegue a verse, el del personaje que se
+-- maneja se mira en cada fotograma (step_watch) y se cambia en el mismo instante en
+-- que el juego lo viste. step_keep queda de respaldo.
 -- ---------------------------------------------------------------------------
 
 local KEEP_EVERY = 3.0
 local KEEP_WAITS = { 0, 3, 10, 30, 60 }
 local FRESH_EVERY = 0.25
 local FRESH_SECONDS = 15.0
+local DRESS_EVERY = 0.5
+local DRESS_MAX = 10 -- cambios de ropa seguidos que se atienden al momento
+local DRESS_REFILL = 12 -- segundos para recuperar uno
+local DRESS_WINDOW = 2.0 -- el juego puede vestir en varios pasos: segundos que dura un cambio
+type Fix = { job: Job, look: string?, waited: number, ticks: number }
 type Keep = {
     ped: string?, fresh: boolean, t: number, wait: number, tries: number, calm: number, age: number, seen: string,
+    clothes: string?, dressed: boolean, quick: number, slow: number,
+    on: boolean, at: number, worn: string?, window: number, fix: Fix?,
 }
 local function new_keep(ped: string?): Keep
-    return { ped = ped, fresh = true, t = 0, wait = 0, tries = 0, calm = 0, age = 0, seen = "" }
+    return {
+        ped = ped, fresh = true, t = 0, wait = 0, tries = 0, calm = 0, age = 0, seen = "",
+        clothes = nil, dressed = false, quick = DRESS_MAX, slow = 0,
+        on = false, at = 0, worn = nil, window = 0, fix = nil,
+    }
 end
 local keep_me = new_keep(nil)
 local keep_mate = new_keep(nil)
@@ -2006,6 +2106,263 @@ local function step_ready(dt: number)
             local req = call("VISE::_REQUEST_MODEL_OUTFIT", "u64,u32->h", e.model, e.kit)
             if type(req) == "string" and req ~= NONE16 then
                 ready[lead] = { key = key, request = req }
+            end
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Peinado permanente (encendido de fabrica; se apaga en el menu). El juego guarda de cada
+-- personaje el cuerpo (con pelo, color y barba) y la ropa por separado, y los junta
+-- cada vez que se pone un accesorio. Aqui se cambia SOLO el pelo, el color y la barba
+-- del cuerpo guardado: asi el juego mismo lo viste con el peinado elegido. Eso queda
+-- en la partida al guardar; lo que habia se apunta y se devuelve al apagar la opcion,
+-- al restaurar el peinado original o al apagar "Mantener mi look siempre".
+-- ---------------------------------------------------------------------------
+
+local BODY_SLOT = 0x3DB5F65A
+local RECORD_EVERY = 1.0
+local RECORD_TRIES = 5
+local CHARS = { J = 0x072B3FF4, L = 0xD058819F }
+type Rec = { orig: { string }, added: { string } }
+local permanent = vise.storage.get("permanent") ~= false
+local records: { [string]: Rec } = {}
+do
+    local v = vise.storage.get("record")
+    if type(v) == "table" then
+        for lead in CHARS do
+            local x = (v :: any)[lead]
+            if type(x) == "table" and type(x.orig) == "table" and type(x.added) == "table" then
+                records[lead] = { orig = x.orig, added = x.added }
+            end
+        end
+    end
+end
+local record_t = 0
+local record_fails: { [string]: number } = {}
+local record_key: { [string]: string } = {}
+
+local function record_read(lead: string): { string }?
+    local h = call("PERSCHAR::_GET_HANDLE_OF_PERSCHAR_OUTFIT", "u32,u32->i32", CHARS[lead], BODY_SLOT)
+    if type(h) ~= "number" or h == 0 or h == -1 then
+        return nil
+    end
+    local list = pieces_of(h)
+    return if #list >= 10 then list else nil -- con menos no es un cuerpo entero: no se toca
+end
+
+-- Escribe el cuerpo entero con las piezas nuevas. Si el juego no acepta alguna, no
+-- escribe nada. Devuelve las piezas nuevas que quedaron, o nil.
+local function record_write(lead: string, body: { string }, extra: { string }): { string }?
+    local c = call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
+    if type(c) ~= "number" or c == -1 then
+        return nil
+    end
+    local done: { string }? = nil
+    local ok = true
+    for _, list in { body, extra } do
+        for _, p in list do
+            if ok and call("MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "i32,u64->b", c, p) ~= true then
+                log("cuerpo guardado: el juego no tiene cargada " .. p)
+                ok = false
+            end
+        end
+    end
+    if ok then
+        local was: { [string]: boolean } = {}
+        for _, p in body do
+            was[string.upper(p)] = true
+        end
+        local kept, added = 0, {} :: { string }
+        for _, p in pieces_of(c) do
+            if was[p] then
+                kept += 1
+            else
+                table.insert(added, p)
+            end
+        end
+        if kept == #body and (#extra == 0 or #added > 0)
+            and call("MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT", "u32,i32,u32->b", CHARS[lead], c, BODY_SLOT) == true then
+            done = added
+        end
+    end
+    call("MISC::_RELEASE_OUTFIT_COLLECTION", "i32->", c)
+    return done
+end
+
+local function save_records()
+    pcall(vise.storage.set, "record", records)
+end
+
+-- Las piezas de pelo del cuerpo guardado, por las listas del juego o por su etiqueta.
+local function record_hair(body: { string }): { [string]: boolean }
+    local out: { [string]: boolean } = {}
+    for _, p in body do
+        local it = item_hex(p)
+        if HAIR_SET[it] and not BODY_SET[it] and not NOT_HAIR[it] then
+            out[p] = true
+        end
+    end
+    if next(out) ~= nil then
+        return out
+    end
+    local found: string? = nil
+    for _, p in body do
+        local it = item_hex(p)
+        if not BODY_SET[it] and not NOT_HAIR[it] and not COLOR_SET[it] and not BEARD_SET[it] and piece_has_tag(p, "hair") then
+            if found ~= nil then
+                return {} -- hay dudas: mejor no tocar nada
+            end
+            found = p
+        end
+    end
+    if found ~= nil then
+        out[found] = true
+    end
+    return out
+end
+
+local function has_all(list: { string }, on: { [string]: boolean }): boolean
+    for _, p in list do
+        if not on[string.upper(p)] then
+            return false
+        end
+    end
+    return true
+end
+
+local function look_key(look: SavedLook): string
+    local out: { string } = {}
+    for _, slot in { "hair", "color", "beard" } do
+        local e = (look :: any)[slot]
+        table.insert(out, if type(e) == "table" then e.item else tostring(e))
+    end
+    return table.concat(out, " ")
+end
+
+local function record_undo(lead: string, body: { string }): boolean
+    local rec = records[lead]
+    if rec == nil then
+        return true
+    end
+    local ours: { [string]: boolean } = {}
+    for _, p in rec.added do
+        ours[string.upper(p)] = true
+    end
+    local rest: { string } = {}
+    local found = false
+    for _, p in body do
+        if ours[p] then
+            found = true
+        else
+            table.insert(rest, p)
+        end
+    end
+    -- si lo nuestro ya no esta (otra partida, o paso por la barberia), no hay nada que devolver
+    if found and record_write(lead, rest, rec.orig) == nil then
+        return false
+    end
+    if found then
+        log("cuerpo guardado de " .. lead_name(lead) .. ": devuelto el pelo original")
+    end
+    records[lead] = nil
+    record_key[lead] = ""
+    save_records()
+    return true
+end
+
+local function record_put(lead: string, look: SavedLook, body: { string }): boolean
+    local e = look.hair :: Entry
+    local on: { [string]: boolean } = {}
+    for _, p in body do
+        on[p] = true
+    end
+    local rec = records[lead]
+    local key = look_key(look)
+    if rec ~= nil and record_key[lead] == key and has_all(rec.added, on) then
+        return true
+    end
+    if e.model ~= nil and e.kit ~= nil then
+        local r = ready[lead]
+        if r == nil or call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", r.request) ~= true then
+            return true -- aun cargando: no cuenta como fallo
+        end
+    end
+    local hair = record_hair(body)
+    if next(hair) == nil then
+        log("cuerpo guardado de " .. lead_name(lead) .. ": no se reconoce su pelo, no se toca")
+        return false
+    end
+    local ours: { [string]: boolean } = {}
+    if rec ~= nil then
+        for _, p in rec.added do
+            ours[string.upper(p)] = true
+        end
+    end
+    local rest: { string }, off = {}, {} :: { string }
+    for _, p in body do
+        local it = item_hex(p)
+        if hair[p] or (look.color ~= nil and COLOR_SET[it]) or (look.beard ~= nil and BEARD_SET[it] and not BODY_SET[it]) or ours[p] then
+            if not ours[p] then
+                table.insert(off, p)
+            end
+        else
+            table.insert(rest, p)
+        end
+    end
+    local extra: { string } = { piece_str(e) }
+    for _, p in e.also or {} do
+        table.insert(extra, p)
+    end
+    if look.color ~= nil then
+        table.insert(extra, piece_str(look.color))
+    end
+    if type(look.beard) == "table" then
+        table.insert(extra, piece_str(look.beard))
+    end
+    local added = record_write(lead, rest, extra)
+    if added == nil then
+        return false
+    end
+    -- lo original: lo que habia antes de lo nuestro, pieza a pieza
+    local orig = if rec ~= nil then table.clone(rec.orig) else {}
+    if rec == nil or not has_all(rec.added, on) then
+        orig = off
+    else
+        for _, p in off do
+            table.insert(orig, p)
+        end
+    end
+    records[lead] = { orig = orig, added = added }
+    record_key[lead] = key
+    save_records()
+    log("cuerpo guardado de " .. lead_name(lead) .. ": " .. e.name .. " (" .. #body .. " -> " .. (#rest + #added) .. " piezas)")
+    return true
+end
+
+local function step_record(dt: number)
+    record_t -= dt
+    if record_t > 0 then
+        return
+    end
+    record_t = RECORD_EVERY
+    if (not permanent and next(records) == nil)
+        or call("VISE::_IS_MISSION_ACTIVE", "->b") == true
+        or call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") == true
+        or call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") == true then
+        return
+    end
+    for lead in CHARS do
+        local look = if permanent and keep_on then looks[lead] else nil
+        local want = if look ~= nil and look.hair ~= nil then look_key(look) else "-"
+        if record_fails[lead .. want] == nil then
+            record_fails[lead .. want] = 0
+        end
+        if (want ~= "-" or records[lead] ~= nil) and record_fails[lead .. want] < RECORD_TRIES then
+            local body = record_read(lead)
+            if body ~= nil then
+                local ok = if want ~= "-" then record_put(lead, look :: SavedLook, body) else record_undo(lead, body)
+                record_fails[lead .. want] = if ok then 0 else record_fails[lead .. want] + 1
             end
         end
     end
@@ -2047,6 +2404,131 @@ local function mate_ped(me: string): string?
     return nil
 end
 
+-- Todo lo que lleva puesto menos pelo, color y barba.
+local function clothes_key(pieces: { string }): string
+    local list: { string } = {}
+    for _, p in pieces do
+        local it = item_hex(p)
+        if not HAIR_SET[it] and not COLOR_SET[it] and not BEARD_SET[it] then
+            table.insert(list, it)
+        end
+    end
+    table.sort(list)
+    return table.concat(list, " ")
+end
+
+local function note_fix(ticks: number, waited: number, how: string)
+    log(string.format("accesorio o ropa: peinado repuesto en %d fotogramas (%d ms) %s", ticks, math.floor(waited * 1000), how))
+end
+
+local function drop_fix(k: Keep)
+    if k.fix ~= nil then
+        release_job(k.fix.job)
+        k.fix = nil
+    end
+end
+
+-- Pone la ropa ya preparada en cuanto el juego la tiene (casi siempre al momento).
+local function push_fix(ped: string, k: Keep, f: Fix)
+    f.look = f.look or call("MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", "i32->h", f.job.coll)
+    if f.look ~= nil and call("MISC::_HAS_OUTFIT_REQUEST_LOADED", "h->b", f.look) == true then
+        call("INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", "h,h,b->b", ped, f.look, false)
+        drop_fix(k)
+        note_fix(f.ticks, f.waited, "ok")
+    elseif f.waited > 1.5 then
+        drop_fix(k)
+        k.on = false -- que siga el respaldo
+        note_fix(f.ticks, f.waited, "tarde")
+    end
+end
+
+-- true mientras esta cambiando el pelo.
+local function step_watch(dt: number, ped: string, k: Keep): boolean
+    if ped ~= k.ped then
+        drop_fix(k)
+        return false
+    end
+    k.window -= dt
+    local f = k.fix
+    if f ~= nil then
+        f.waited += dt
+        f.ticks += 1
+        push_fix(ped, k, f)
+        return true
+    end
+    local look = if keep_on then looks[current_lead(ped)] else nil
+    local e = if look ~= nil then look.hair else nil
+    if look == nil or e == nil then
+        k.on = false
+        return false
+    end
+    -- lo normal: el pelo sigue en su sitio, y con mirar una pieza basta
+    local c = call("MISC::_REQUEST_OUTFIT_COLLECTION", "->i32")
+    if type(c) ~= "number" then
+        return false
+    end
+    local pieces: { string }? = nil
+    if call("MISC::_COPY_PED_OUTFIT_TO_COLLECTION", "h,i32->b", ped, c) == true then
+        local want = if e.real ~= nil and e.real[1] ~= nil then e.real[1] else e.item
+        local p = call("VISE::_GET_OUTFIT_COLLECTION_ITEM", "i32,i32->u64", c, k.at)
+        if not (k.on and type(p) == "string" and item_hex(p) == want) then
+            pieces = pieces_of(c)
+        end
+    end
+    call("MISC::_RELEASE_OUTFIT_COLLECTION", "i32->", c)
+    if pieces == nil or #pieces == 0 then
+        return false
+    end
+    local on: { [string]: boolean } = {}
+    for i, p in pieces do
+        local it = item_hex(p)
+        on[it] = true
+        if it == e.item or (e.real ~= nil and it == e.real[1]) then
+            k.at = i - 1
+        end
+    end
+    if wears(e, on) then
+        k.on, k.worn = true, clothes_key(pieces)
+        return false
+    end
+    if not k.on then
+        return false -- aun no se ha puesto: es cosa de step_keep
+    end
+    if clothes_key(pieces) ~= k.worn then
+        k.window = DRESS_WINDOW
+    end
+    if k.window <= 0 or k.quick < 1 or call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") == true then
+        k.on = false -- solo cambio el pelo (barberia, otro mod): con calma, step_keep
+        return false
+    end
+    k.quick -= 1
+    local hair, how = hair_of(ped, pieces)
+    if how ~= "conocido" and #hair == 1 then
+        HAIR_SET[item_hex(hair[1])] = true
+    end
+    local extras: { { slot: string, entry: Entry } } = {}
+    for _, slot in { "color", "beard" } do
+        local x = (look :: any)[slot]
+        if type(x) == "table" then
+            table.insert(extras, { slot = slot, entry = x })
+        end
+    end
+    local j: Job = {
+        slot = "hair", entry = e, extras = if #extras > 0 then extras else nil, restore_pieces = nil,
+        step = "build", waited = 0, label = e.name, silent = true, on_done = nil, shave = look.beard == false,
+    }
+    if not build_look(j, ped) then
+        release_job(j)
+        k.on = false
+        note_fix(0, 0, "no")
+        return false
+    end
+    local fix: Fix = { job = j, look = nil, waited = 0, ticks = 0 }
+    k.fix = fix
+    push_fix(ped, k, fix)
+    return true
+end
+
 local function step_keep(dt: number, ped: string, k: Keep)
     local mate = k == keep_mate
     if ped ~= k.ped then
@@ -2063,8 +2545,10 @@ local function step_keep(dt: number, ped: string, k: Keep)
     k.wait -= dt
     k.calm += dt
     k.age += dt
+    k.slow += dt
+    k.quick = math.min(DRESS_MAX, k.quick + dt / DRESS_REFILL)
     local new = k.age < FRESH_SECONDS
-    if k.t < (if new then FRESH_EVERY else KEEP_EVERY) or k.wait > 0 then
+    if k.t < (if new then FRESH_EVERY else DRESS_EVERY) then
         return
     end
     k.t = 0
@@ -2094,6 +2578,22 @@ local function step_keep(dt: number, ped: string, k: Keep)
             return
         end
     end
+    local clothes = clothes_key(pieces)
+    if clothes ~= k.clothes then
+        local first = k.clothes == nil
+        k.clothes = clothes
+        if not first then
+            -- se acaba de poner o quitar algo: se mira otra vez en un momento, ya vestido
+            k.dressed = true
+            k.t = DRESS_EVERY - FRESH_EVERY
+            return
+        end
+    end
+    local at_once = k.dressed and k.quick >= 1
+    if not at_once and (k.wait > 0 or (not new and k.slow < KEEP_EVERY)) then
+        return
+    end
+    k.slow = 0
     local on: { [string]: boolean } = {}
     local bearded = false
     for _, p in pieces do
@@ -2110,11 +2610,18 @@ local function step_keep(dt: number, ped: string, k: Keep)
     end
     local shave = look.beard == false and bearded
     if #missing == 0 and not shave then
+        k.dressed = false
         if k.calm > 120 then
             k.tries = 0
         end
         return
     end
+    if at_once then
+        k.quick -= 1
+        k.tries = 0
+        log("cambio de ropa o accesorio en " .. lead_name(lead) .. ": se repone el peinado")
+    end
+    k.dressed = false
     k.tries = math.min(k.tries + 1, #KEEP_WAITS)
     k.wait, k.calm = KEEP_WAITS[k.tries], 0
     -- lo que lleva ahora se aprende, para que lo nuevo lo reemplace
@@ -2419,14 +2926,31 @@ local function set_view(i: number)
     pcall(vise.storage.set, "cam_view", i)
 end
 
-local function on_menu_key(_menu: any, action: string, row: any)
+-- En Favoritos, "Eliminar" quita el favorito y nada mas: el peinado sigue en las listas.
+local demente_fav_rows: () -> { any }
+local function drop_favorite(menu: any, fav: SavedFav)
+    local i = table.find(favorites, fav)
+    if i == nil then
+        return
+    end
+    table.remove(favorites, i)
+    save_favorites()
+    local at = menu.selected
+    menu:set_rows(demente_fav_rows())
+    menu:select(math.max(1, math.min(at, #menu.rows)))
+    notify("Quitado de Favoritos: " .. fav.name, 2.0)
+end
+
+local function on_menu_key(menu: any, action: string, row: any)
     if action == "alt" then
         set_view(cam_view % #CAM_VIEWS + 1)
+    elseif action == "extra" and row ~= nil and row.pick ~= nil and row.pick.fav ~= nil then
+        drop_favorite(menu, row.pick.fav)
     elseif action == "extra" and row ~= nil and row.pick ~= nil then
         local key = pick_key(row.pick)
         if key ~= nil then
             notify("Eliminado de la lista: " .. row.pick.label, 2.0)
-            hide(key)
+            hide(key, true)
         end
     end
 end
@@ -2514,7 +3038,7 @@ local function demente_list_rows(list: { Entry }, slot: string): { any }
     return rows
 end
 
-local function demente_fav_rows(): { any }
+demente_fav_rows = function(): { any }
     local rows: { any } = {}
     table.insert(rows, W.action("+ Guardar último peinado aplicado", function()
         local cur = last_applied["hair"]
@@ -2535,6 +3059,8 @@ local function demente_fav_rows(): { any }
             variant = cur.variant,
             model = cur.model,
             kit = cur.kit,
+            also = cur.also,
+            real = cur.real,
         })
         save_favorites()
         notify("Guardado en Favoritos: " .. cur.name)
@@ -2543,13 +3069,15 @@ local function demente_fav_rows(): { any }
         end
     end))
     for _, fav in favorites do
-        table.insert(rows, demente_entry_row(fav.slot, {
+        table.insert(rows, pick_row({ kind = "entry", slot = fav.slot, label = fav.name, fav = fav, entry = {
             name = fav.name,
             item = fav.item,
             variant = fav.variant,
             model = fav.model,
             kit = fav.kit,
-        }))
+            also = fav.also,
+            real = fav.real,
+        } }))
     end
     if #favorites == 0 then
         table.insert(rows, W.info("Todavía no hay favoritos"))
@@ -2620,14 +3148,18 @@ local function demente_build_menus(lead: string)
         end)
     end))
     for _, entry in SHOP_BEARDS do
-        table.insert(beard_rows, demente_entry_row("beard", entry))
+        if not hidden[entry.item] then
+            table.insert(beard_rows, demente_entry_row("beard", entry))
+        end
     end
     for _, entry in BEARDS do
-        table.insert(beard_rows, demente_entry_row("beard", entry))
+        if not hidden[entry.item] then
+            table.insert(beard_rows, demente_entry_row("beard", entry))
+        end
     end
     local beards_menu = hair_menu("Barbas / Vello Facial", beard_rows)
 
-    demente_favs = hair_menu("Favoritos", demente_fav_rows())
+    demente_favs = hair_menu("Favoritos", demente_fav_rows(), true)
 
     local style_rows: { any } = {}
     for _, st in (if is_lucia then STYLES_L else STYLES_J) do
@@ -2655,6 +3187,17 @@ local function demente_build_menus(lead: string)
     table.insert(main_rows, W.toggle("Mantener mi look siempre", keep_on, function(on: boolean)
         keep_on = on
         pcall(vise.storage.set, "keep_look", on)
+    end))
+    table.insert(main_rows, W.toggle("Peinado permanente", permanent, function(on: boolean)
+        permanent = on
+        pcall(vise.storage.set, "permanent", on)
+        table.clear(record_fails)
+        record_t = 0
+        if on then
+            notify("El peinado se queda con cualquier accesorio y se guarda en tu partida.", 5.0)
+        else
+            notify("Vuelve el pelo original a tu partida. Guarda la partida antes de quitar el mod.", 6.0)
+        end
     end))
     table.insert(main_rows, W.toggle("Vista previa en vivo", live, function(on: boolean)
         live = on
@@ -2687,6 +3230,16 @@ local function demente_build_menus(lead: string)
             keep_look(p)
             notify(if repair(p) then "Cejas y pestanas devueltas." else "No le falta nada.")
         end
+    end))
+    table.insert(main_rows, W.action("Devolver los eliminados", function()
+        local n = count_by_hand()
+        if n > 0 then
+            bring_back()
+            UI.close_all()
+            built_for_lead = "" -- las listas se rehacen con ellos dentro
+            pending_open = true
+        end
+        notify(string.format("Peinados devueltos a las listas: %d", n))
     end))
     table.insert(main_rows, W.action("Restaurar Peinado Original", function()
         local cur_ped = current_ped()
@@ -2795,10 +3348,15 @@ vise.on_tick(function(dt: number)
             step_cam(ped, open)
         end
         if not open and job == nil and npc_job == nil and selftest == nil and shown == nil then
-            step_keep(dt, ped, keep_me)
+            if not step_watch(dt, ped, keep_me) then
+                step_keep(dt, ped, keep_me)
+            end
             if job == nil then
                 step_mate(dt, ped)
+                step_record(dt)
             end
+        else
+            drop_fix(keep_me)
         end
     end
 
@@ -2820,6 +3378,7 @@ vise.on_unload(function(reason: string)
         return
     end
     stop_cam()
+    drop_fix(keep_me)
     drop_ready()
     if npc_job ~= nil and npc_job.ped ~= nil then
         delete_ped(npc_job.ped)
@@ -2830,6 +3389,6 @@ vise.on_unload(function(reason: string)
 end)
 
 log(string.format(
-    "listo v2.0 (Jason=%d, Lucia=%d, NPC_M=%d, NPC_F=%d, Colores=%d, Barbas=%d) | Tecla: F11 o RB+Izquierda",
+    "listo v2.1 (Jason=%d, Lucia=%d, NPC_M=%d, NPC_F=%d, Colores=%d, Barbas=%d) | Tecla: F11 o RB+Izquierda",
     #JASON_HAIRS, #LUCIA_HAIRS, #NPC_HAIRS_M, #NPC_HAIRS_F, #HAIR_COLORS, #BEARDS
 ))
